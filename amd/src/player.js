@@ -547,9 +547,35 @@ class Player {
         const message = messages.map((m) => (/[.!?]$/.test(m) ? m : m + '.')).join(' ');
         const status = this.card.querySelector('[data-region="status"]');
         if (status) {
-            status.textContent = message;
+            status.textContent = await this.shortResult(rowstate, response);
         }
         this.announce(message);
+    }
+
+    /**
+     * The short result shown under the options. Screen readers get the full sentence from the live region instead;
+     * the row's icon and name say the same, so the result never depends on the icon alone.
+     *
+     * @param {String} rowstate the chosen row's state
+     * @param {Object} response the submit_answer response
+     * @returns {Promise<String>} the text, empty when answers are not marked yet
+     */
+    async shortResult(rowstate, response) {
+        if (rowstate === 'correct') {
+            return str('statuscorrect');
+        }
+        if (rowstate !== 'wrong') {
+            return '';
+        }
+        if (response.slidefinished) {
+            return str('statuswrongfinal');
+        }
+        const tryagain = await str('statuswrong');
+        if (response.triesleft === null) {
+            return tryagain;
+        }
+        const left = await str(response.triesleft === 1 ? 'triesleftone' : 'triesleft', response.triesleft);
+        return `${tryagain}. ${left}`;
     }
 
     /**

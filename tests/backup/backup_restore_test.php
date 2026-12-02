@@ -160,7 +160,8 @@ final class backup_restore_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $this->setup_data();
-        $DB->update_record('whakaharatau', (object) ['id' => $this->instance->id, 'coverfade' => 0, 'fadewidth' => 22]);
+        $DB->update_record('whakaharatau', (object) ['id' => $this->instance->id, 'coverfade' => 0, 'fadewidth' => 22,
+            'picturefit' => 0, 'picturewidth' => 35]);
         $this->instance = $DB->get_record('whakaharatau', ['id' => $this->instance->id]);
         slides::update_slide((object) ['id' => $this->slides[0]->id, 'fade' => 0, 'fadewidth' => 44]);
         $restored = $this->backup_and_restore(false);
@@ -171,7 +172,7 @@ final class backup_restore_test extends \advanced_testcase {
             ['name', 'mode', 'shuffle', 'repeatmode', 'optionorder', 'showprogress', 'displayinline',
                 'feedbackmode', 'triesperslide', 'slidescore', 'attempts', 'grademethod', 'allowreview', 'scoring',
                 'autoplay', 'transcriptsbefore', 'grade', 'completionallslides', 'fade', 'fadewidth', 'coverfade',
-                'coverfadewidth'] as $field
+                'coverfadewidth', 'picturefit', 'picturewidth'] as $field
         ) {
             $this->assertEquals($this->instance->$field, $restored->$field, $field);
         }

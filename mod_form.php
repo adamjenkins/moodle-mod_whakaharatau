@@ -169,6 +169,16 @@ class mod_whakaharatau_mod_form extends moodleform_mod {
         fade_slider::add_to_form($mform, 'coverfadewidth');
         $mform->hideIf('coverfadewidth', 'coverfade', 'eq', 0);
 
+        $mform->addElement(
+            'select',
+            'picturefit',
+            get_string('picturefit', 'mod_whakaharatau'),
+            settings::get_picturefit_choices()
+        );
+        $mform->addHelpButton('picturefit', 'picturefit', 'mod_whakaharatau');
+        fade_slider::add_to_form($mform, 'picturewidth', settings::PICTURE_MIN, settings::PICTURE_MAX);
+        $mform->hideIf('picturewidth', 'picturefit', 'eq', 1);
+
         // Test scoring.
         $mform->addElement('header', 'scoringheading', get_string('scoringheading', 'mod_whakaharatau'));
 
@@ -302,6 +312,13 @@ class mod_whakaharatau_mod_form extends moodleform_mod {
             if (isset($data[$name]) && ($error = fade_slider::validate($data[$name]))) {
                 $errors[$name] = $error;
             }
+        }
+        // A set width is checked only when it is used: a fitted picture's column ignores it.
+        if (
+            isset($data['picturewidth']) && empty($data['picturefit'])
+            && ($error = fade_slider::validate($data['picturewidth'], settings::PICTURE_MIN, settings::PICTURE_MAX))
+        ) {
+            $errors['picturewidth'] = $error;
         }
 
         // Practice mode has no grade item, so a grade completion condition could never be met.

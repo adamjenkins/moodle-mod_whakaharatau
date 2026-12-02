@@ -80,7 +80,7 @@ function whakaharatau_normalise_instance_data(stdClass $data, ?stdClass $current
     foreach (
         ['shuffle', 'repeatmode', 'optionorder', 'showprogress', 'displayinline', 'feedbackmode', 'slidescore',
             'attempts', 'grademethod', 'allowreview', 'scoring', 'autoplay', 'transcriptsbefore',
-            'fade', 'fadewidth', 'coverfade', 'coverfadewidth'] as $field
+            'fade', 'fadewidth', 'coverfade', 'coverfadewidth', 'picturefit', 'picturewidth'] as $field
     ) {
         if (!isset($data->$field)) {
             $data->$field = $current->$field ?? $defaults[$field];
@@ -91,6 +91,8 @@ function whakaharatau_normalise_instance_data(stdClass $data, ?stdClass $current
         $data->$field = $data->$field ? 1 : 0;
         $data->{$field . 'width'} = instance_settings::clamp_fade($data->{$field . 'width'});
     }
+    $data->picturefit = $data->picturefit ? 1 : 0;
+    $data->picturewidth = instance_settings::clamp_picturewidth($data->picturewidth);
     // In Practice mode the form hides (and so disables) the grade element, which then exports 0:
     // keep the stored maximum grade so switching back to Test restores it.
     if (!isset($data->grade) || !$istest) {

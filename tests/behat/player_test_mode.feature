@@ -33,14 +33,15 @@ Feature: Do a listening practice test with the keyboard only
     # Slide 1: option 1 is correct.
     When I choose option 1 on the whakaharatau slide with the keyboard
     Then option 1 on the whakaharatau slide should be "correct"
-    And I should see "Option 1: correct"
+    And I should see "Āe, tika ka pai" in the "[data-region='status']" "css_element"
     And I press the whakaharatau "next" button with the keyboard
     And I should see "Slide 2 of 2"
     # Slide 2: option 2 is correct; one try in a test, so a wrong choice reveals the answer.
     When I choose option 1 on the whakaharatau slide with the keyboard
     Then option 1 on the whakaharatau slide should be "wrong"
     And option 2 on the whakaharatau slide should be "revealed"
-    And I should see "The correct answer was option 2."
+    And I should see "Kāo" in the "[data-region='status']" "css_element"
+    And I should not see "tēnā anō" in the "[data-region='status']" "css_element"
     And I press the whakaharatau "next" button with the keyboard
     Then I should see "Your result"
     And I should see "1 / 2"

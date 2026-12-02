@@ -43,7 +43,8 @@ class backup_whakaharatau_activity_structure_step extends backup_activity_struct
             'name', 'intro', 'introformat', 'mode', 'shuffle', 'repeatmode', 'optionorder', 'showprogress',
             'displayinline', 'feedbackmode', 'triesperslide', 'slidescore', 'attempts', 'grademethod',
             'allowreview', 'scoring', 'autoplay', 'transcriptsbefore', 'fade', 'fadewidth', 'coverfade',
-            'coverfadewidth', 'grade', 'completionallslides', 'timecreated', 'timemodified',
+            'coverfadewidth', 'picturefit', 'picturewidth', 'grade', 'completionallslides', 'timecreated',
+            'timemodified',
         ]);
 
         $slides = new backup_nested_element('slides');

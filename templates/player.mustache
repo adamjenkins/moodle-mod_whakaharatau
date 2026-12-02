@@ -35,6 +35,8 @@
     * attemptsleft - Test attempts left, -1 for unlimited (or Practice)
     * courseurl - course page URL
     * lastattemptid - latest finished attempt of the user, 0 if none
+    * picturefit - the picture's column fits the picture (else it is picturewidth wide)
+    * picturewidth - width of a set picture column, or the widest a fitted one grows, percent of the card
     * the start screen's variables (mod_whakaharatau/start_screen)
 
     Example context (json):
@@ -70,10 +72,13 @@
         "cannotattempttext": "",
         "notplayable": false,
         "editurl": "",
-        "lastattemptid": 3
+        "lastattemptid": 3,
+        "picturefit": true,
+        "picturewidth": 60
     }
 }}
-<div class="mod-whakaharatau-player{{#inline}} mod-whakaharatau-player-inline{{/inline}}" id="{{idprefix}}"
+<div class="mod-whakaharatau-player{{#inline}} mod-whakaharatau-player-inline{{/inline}} {{#picturefit}}mod-whakaharatau-picture-fit{{/picturefit}}{{^picturefit}}mod-whakaharatau-picture-set{{/picturefit}}"
+    id="{{idprefix}}" style="--mwh-picture-width: {{picturewidth}}%;"
     data-region="mod-whakaharatau-player"
     data-cmid="{{cmid}}"
     data-inline="{{inlineflag}}"

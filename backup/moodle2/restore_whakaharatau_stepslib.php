@@ -78,6 +78,9 @@ class restore_whakaharatau_activity_structure_step extends restore_activity_stru
             $data->$field = $data->$field ?? 1;
             $data->{$field . 'width'} = $data->{$field . 'width'} ?? \mod_whakaharatau\local\instance_settings::FADE_WIDTH;
         }
+        // A backup from before the picture size setting: fitted, as the upgrade sets every existing activity.
+        $data->picturefit = $data->picturefit ?? 1;
+        $data->picturewidth = $data->picturewidth ?? \mod_whakaharatau\local\instance_settings::PICTURE_WIDTH;
         // A backup file is input: clamp the settings as the activity form does. The backed-up row is passed as the
         // current record too, so values the form would keep (such as a Practice activity's maximum grade) are kept.
         whakaharatau_normalise_instance_data($data, clone $data);

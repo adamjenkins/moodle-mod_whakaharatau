@@ -31,10 +31,11 @@ Feature: Practise inline on the course page
     Then I should see "Slide 1 of 1"
     When I choose option 1 on the whakaharatau slide with the keyboard
     Then option 1 on the whakaharatau slide should be "wrong"
-    And I should see "Option 1: not correct"
+    And I should see "Kāo, tēnā anō" in the "[data-region='status']" "css_element"
     # Practice: tries until correct.
     When I choose option 2 on the whakaharatau slide with the keyboard
     Then option 2 on the whakaharatau slide should be "correct"
+    And I should see "Āe, tika ka pai" in the "[data-region='status']" "css_element"
     And I press the whakaharatau "next" button with the keyboard
     And I should see "Session summary"
     And the page should meet accessibility standards

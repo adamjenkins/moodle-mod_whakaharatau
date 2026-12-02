@@ -147,6 +147,7 @@ class player implements renderable, templatable {
             'lastattemptid' => $latest ? $latest->get_id() : 0,
         ];
         $data += $coverfade;
+        $data += instance_settings::get_picture_size($instance);
         if (!$this->inline && trim((string) $instance->intro) !== '') {
             $data['introhtml'] = format_module_intro('whakaharatau', $instance, $cm->id);
         }

@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Adds a slider beside a fade width number box and keeps the two in step.
+ * Adds a slider beside a percentage number box (a fade width, a picture width) and keeps the two in step.
  *
  * @module     mod_whakaharatau/fade_slider
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -33,15 +33,16 @@ export const init = (id) => {
         return;
     }
     const max = Number(box.dataset.whakaharatauFade);
+    const min = Number(box.dataset.whakaharatauMin || 0);
     const slider = document.createElement('input');
     slider.type = 'range';
-    slider.min = '0';
+    slider.min = String(min);
     slider.max = String(max);
     slider.step = '1';
     slider.className = 'form-range mod_whakaharatau-fadeslider';
     const label = document.querySelector(`label[for="${CSS.escape(id)}"]`);
     slider.setAttribute('aria-label', label ? label.textContent.trim() : '');
-    const clamp = (value) => Math.max(0, Math.min(max, Math.round(Number(value) || 0)));
+    const clamp = (value) => Math.max(min, Math.min(max, Math.round(Number(value) || 0)));
     const fromBox = () => {
         slider.value = String(clamp(box.value));
         slider.setAttribute('aria-valuetext', `${slider.value}%`);

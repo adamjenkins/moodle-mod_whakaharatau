@@ -89,6 +89,12 @@ final class instance_settings {
     const FADE_WIDTH = 15;
     /** @var int Built-in fade of the bottom edge when the picture is stacked above the options, in percent. */
     const FADE_STACKED = 10;
+    /** @var int Narrowest picture column a teacher may set, as a percentage of the card. */
+    const PICTURE_MIN = 20;
+    /** @var int Widest picture column a teacher may set, as a percentage of the card. */
+    const PICTURE_MAX = 80;
+    /** @var int Built-in width of a set picture column, and the widest a fitted one grows, in percent. */
+    const PICTURE_WIDTH = 60;
 
     /** @var int Built-in smallest number of learners in an anonymised result. */
     const ANONYMOUS_MIN = 5;
@@ -101,7 +107,8 @@ final class instance_settings {
     const DEFAULTABLE = [
         'mode', 'shuffle', 'repeatmode', 'optionorder', 'showprogress', 'displayinline', 'feedbackmode',
         'practicetries', 'testtries', 'slidescore', 'attempts', 'grademethod', 'allowreview', 'scoring',
-        'autoplay', 'transcriptsbefore', 'fade', 'fadewidth', 'coverfade', 'coverfadewidth',
+        'autoplay', 'transcriptsbefore', 'fade', 'fadewidth', 'coverfade', 'coverfadewidth', 'picturefit',
+        'picturewidth',
     ];
 
     /**
@@ -131,6 +138,8 @@ final class instance_settings {
             'fadewidth' => self::FADE_WIDTH,
             'coverfade' => 1,
             'coverfadewidth' => self::FADE_WIDTH,
+            'picturefit' => 1,
+            'picturewidth' => self::PICTURE_WIDTH,
         ];
     }
 
@@ -165,6 +174,54 @@ final class instance_settings {
      */
     public static function clamp_fade($width): int {
         return max(0, min(self::FADE_MAX, (int) $width));
+    }
+
+    /**
+     * Picture size choices: fit the picture's column to the picture, or give it a set width.
+     *
+     * @return array value => label
+     */
+    public static function get_picturefit_choices(): array {
+        return [
+            1 => get_string('picturefit_fit', 'mod_whakaharatau'),
+            0 => get_string('picturefit_set', 'mod_whakaharatau'),
+        ];
+    }
+
+    /**
+     * Picture column width choices, PICTURE_MIN% to PICTURE_MAX%.
+     *
+     * @return array value => label
+     */
+    public static function get_picturewidth_choices(): array {
+        $choices = [];
+        for ($i = self::PICTURE_MIN; $i <= self::PICTURE_MAX; $i++) {
+            $choices[$i] = get_string('percents', 'core', $i);
+        }
+        return $choices;
+    }
+
+    /**
+     * A picture column width brought into range.
+     *
+     * @param mixed $width percent of the card
+     * @return int PICTURE_MIN to PICTURE_MAX
+     */
+    public static function clamp_picturewidth($width): int {
+        return max(self::PICTURE_MIN, min(self::PICTURE_MAX, (int) $width));
+    }
+
+    /**
+     * The picture size as the player draws it.
+     *
+     * @param \stdClass $instance whakaharatau record
+     * @return array picturefit (bool: the column fits the picture) and picturewidth (int: the column's width when set,
+     *      or the widest a fitted column grows, percent of the card)
+     */
+    public static function get_picture_size(\stdClass $instance): array {
+        $fit = !isset($instance->picturefit) || !empty($instance->picturefit);
+        $width = $fit ? self::PICTURE_WIDTH : self::clamp_picturewidth($instance->picturewidth ?? self::PICTURE_WIDTH);
+        return ['picturefit' => $fit, 'picturewidth' => $width];
     }
 
     /**

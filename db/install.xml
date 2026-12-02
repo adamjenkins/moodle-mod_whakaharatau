@@ -30,6 +30,8 @@
         <FIELD NAME="fadewidth" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="15" SEQUENCE="false" COMMENT="Side fade of new slides, percent of the picture (0-50)"/>
         <FIELD NAME="coverfade" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="Fade of the cover picture: 1 = on"/>
         <FIELD NAME="coverfadewidth" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="15" SEQUENCE="false" COMMENT="Side fade of the cover picture, percent (0-50)"/>
+        <FIELD NAME="picturefit" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1" SEQUENCE="false" COMMENT="1 = the picture's column fits the picture, 0 = it is picturewidth wide"/>
+        <FIELD NAME="picturewidth" TYPE="int" LENGTH="2" NOTNULL="true" DEFAULT="60" SEQUENCE="false" COMMENT="Width of the picture's column when picturefit is 0, percent of the card (20-80)"/>
         <FIELD NAME="grade" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Maximum grade (Test mode)"/>
         <FIELD NAME="completionallslides" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Custom completion: every slide answered at least once"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>

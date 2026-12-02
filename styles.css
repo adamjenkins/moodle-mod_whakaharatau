@@ -89,6 +89,35 @@
     border-radius: inherit;
 }
 
+/* Picture size (activity setting). Fitted, the default: the picture's column is as wide as the picture is drawn,
+   up to --mwh-picture-width of the card, so a tall picture leaves no gap before the clips and they get the room.
+   Set: the column is --mwh-picture-width of the card and the picture fills its width. */
+.mod-whakaharatau-picture-fit .mod-whakaharatau-start,
+.mod-whakaharatau-picture-fit .mod-whakaharatau-slide {
+    grid-template-columns: fit-content(var(--mwh-picture-width, 60%)) minmax(0, 1fr);
+}
+
+.mod-whakaharatau-picture-set .mod-whakaharatau-start,
+.mod-whakaharatau-picture-set .mod-whakaharatau-slide {
+    grid-template-columns: minmax(0, var(--mwh-picture-width, 60%)) minmax(0, 1fr);
+}
+
+/* A picture too tall to fill the set width keeps its edge against the panel, where it fades. */
+.mod-whakaharatau-picture-set .mod-whakaharatau-image {
+    width: 100%;
+    object-position: right center;
+}
+
+/* No picture (an activity with no cover and no slides yet): the text takes the whole card. */
+.mod-whakaharatau-player .mod-whakaharatau-screen.mod-whakaharatau-nopicture {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.mod-whakaharatau-nopicture .mod-whakaharatau-panel {
+    grid-column: 1;
+    padding-left: 3rem;
+}
+
 /* The image takes the left side and fades into the grey panel at its right edge. It is never cropped: it keeps
    its own proportions, and a picture too tall for the screen is scaled down whole (contain), not cut.
    The figure fills its side of the card and takes the card's own corners (inherit), so the picture follows the
@@ -586,7 +615,7 @@
 
 /* Narrow players (phones, narrow course columns): the image stacks above the option rows. */
 @container (max-width: 700px) { /* stylelint-disable-line csstree/validator */
-    .mod-whakaharatau-screen {
+    .mod-whakaharatau-player .mod-whakaharatau-screen {
         grid-template-columns: minmax(0, 1fr);
         align-content: start;
     }
@@ -599,7 +628,8 @@
     }
 
     /* The whole picture above the option rows, never a cropped band; at most 60% of the screen height. */
-    .mod-whakaharatau-image {
+    .mod-whakaharatau-player .mod-whakaharatau-image {
+        width: auto;
         max-height: 60vh;
         mask-image: linear-gradient(to bottom, #000 calc(100% - var(--mwh-fade-bottom, 10%)), transparent 100%);
     }
@@ -608,6 +638,12 @@
         grid-row: 2;
         grid-column: 1;
         padding: 0.5rem 1.25rem 5rem;
+    }
+
+    .mod-whakaharatau-player .mod-whakaharatau-nopicture .mod-whakaharatau-panel {
+        grid-row: 1;
+        padding-top: 4rem;
+        padding-left: 1.25rem;
     }
 
     .mod-whakaharatau-end,

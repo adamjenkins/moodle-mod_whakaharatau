@@ -52,6 +52,8 @@ if ($ADMIN->fulltree) {
         'fadewidth' => instance_settings::get_fade_choices(),
         'coverfade' => instance_settings::get_yesno_choices(),
         'coverfadewidth' => instance_settings::get_fade_choices(),
+        'picturefit' => instance_settings::get_picturefit_choices(),
+        'picturewidth' => instance_settings::get_picturewidth_choices(),
         'feedbackmode' => instance_settings::get_feedback_choices(),
         'scoring' => instance_settings::get_scoring_choices(),
         'slidescore' => instance_settings::get_slidescore_choices(),
