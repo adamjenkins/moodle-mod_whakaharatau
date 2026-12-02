@@ -36,6 +36,20 @@
     --mwh-shadow: 0 0.75rem 2rem rgba(0, 0, 0, 0.6);
 }
 
+/* On the course page the player is the activity's alternative content, which some course formats (Tiles) lay out
+   as a flex row. The stage's inline-size containment gives the player no width of its own, so it must claim the
+   whole row, or it shrinks to its padding and the text runs down a narrow strip (GitHub issue #4). Wrapping keeps
+   a shown description on its own line above the player. */
+.mod-whakaharatau-player-inline {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+.activity-altcontent:has(> .mod-whakaharatau-player-inline) {
+    flex-wrap: wrap;
+}
+
 /* The mint stage with a diamond lattice drawn by two crossing stripe patterns. */
 .mod-whakaharatau-stage {
     container-type: inline-size; /* stylelint-disable-line csstree/validator */
