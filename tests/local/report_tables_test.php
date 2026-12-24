@@ -515,6 +515,7 @@ final class report_tables_test extends \advanced_testcase {
         versions::sync($this->context, $id);
         $this->attempt('Bob', ['right', 'right']);
 
+        set_config('comparemin', 1, 'whakaharatau');
         $table = $this->tables()->versions();
         $this->assertSame(['1', '2'], self::col($table, 'version'));
         $this->assertSame(['Picture 0', 'Better picture'], self::col($table, 'description'));
@@ -527,6 +528,44 @@ final class report_tables_test extends \advanced_testcase {
         $this->assertSame(['1', 'Deleted', 'Deleted'], self::col($table, 'number'));
         $this->assertSame(['Picture 1', 'Picture 0', 'Better picture'], self::col($table, 'description'));
         $this->assertSame('Deleted', $this->tables()->answers()->get_download_rows()[0]['number']);
+    }
+
+    /**
+     * The change between two versions is shown only when enough learners answered both.
+     *
+     * @return void
+     */
+    public function test_versions_with_few_learners_are_not_compared(): void {
+        global $DB, $PAGE;
+        $this->setup_activity();
+        $this->attempt('Ann', ['wrong', 'right']);
+        $this->attempt('Ben', ['wrong', 'right']);
+        $id = (int) $this->slides[0]->id;
+        $DB->set_field('whakaharatau_slide', 'alttext', 'Better picture', ['id' => $id]);
+        versions::sync($this->context, $id);
+        $this->attempt('Cat', ['right', 'right']);
+
+        // Two learners, then one: fewer than the five of the site default.
+        $toofew = 'Too few to compare';
+        $table = $this->tables()->versions();
+        $this->assertSame(['', $toofew], self::col($table, 'correctchange'));
+        $this->assertSame(['', $toofew], self::col($table, 'firsttrychange'));
+        $this->assertSame(['2', '1'], self::col($table, 'learners'));
+        $this->assertSame(['0', '100'], self::col($table, 'correctpercent'));
+        set_config('comparemin', 2, 'whakaharatau');
+        $this->assertSame(['', $toofew], self::col($this->tables()->versions(), 'correctchange'));
+        set_config('comparemin', 1, 'whakaharatau');
+        $this->assertSame(['', '100'], self::col($this->tables()->versions(), 'correctchange'));
+
+        // The clips' players are in a closed section.
+        $PAGE->set_url('/mod/whakaharatau/report.php', ['id' => $this->cm->id]);
+        $html = $PAGE->get_renderer('core')->render_from_template(
+            'mod_whakaharatau/report_table',
+            $this->tables()->versions()->export(new \moodle_url('/mod/whakaharatau/report.php'))
+        );
+        $this->assertSame(2, substr_count($html, '<summary>Show clips</summary>'));
+        $this->assertStringNotContainsString('<details open', $html);
+        $this->assertStringNotContainsString('[[', $html);
     }
 
     /**

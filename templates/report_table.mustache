@@ -24,7 +24,8 @@
     * caption - read by screen readers
     * hasrows, emptytext - whether there are rows, and what is shown when not
     * columns - list of: label, url, numeric, ariasort (none, ascending or descending), asc, desc
-    * rows - list of: id, label, cells (list of: text, url, imageurl, hasbar, percent, audios, head, numeric)
+    * rows - list of: id, label, cells (list of: text, url, imageurl, hasbar, percent, hasaudios, audios (list of: label, url; in a
+      closed "Show clips" section), head, numeric)
     * select, formaction, cmid, sesskey, mode, attemptmode - for deleting attempts
 
     Example context (json):
@@ -39,8 +40,8 @@
         ],
         "rows": [
             {"id": 0, "label": "Aroha Ngata", "cells": [
-                {"text": "Aroha Ngata", "url": "https://example.com/", "imageurl": "", "hasbar": false, "percent": 0, "audios": [], "head": true, "numeric": false},
-                {"text": "75%", "url": "", "imageurl": "", "hasbar": true, "percent": 75, "audios": [{"label": "Clip 1", "url": "https://example.com/a.mp3"}], "head": false, "numeric": true}
+                {"text": "Aroha Ngata", "url": "https://example.com/", "imageurl": "", "hasbar": false, "percent": 0, "hasaudios": false, "audios": [], "head": true, "numeric": false},
+                {"text": "75%", "url": "", "imageurl": "", "hasbar": true, "percent": 75, "hasaudios": true, "audios": [{"label": "Clip 1", "url": "https://example.com/a.mp3"}], "head": false, "numeric": true}
             ]}
         ]
     }
@@ -86,7 +87,12 @@
                             {{#imageurl}}<img src="{{imageurl}}" alt="" class="img-thumbnail mod-whakaharatau-report-thumb" loading="lazy">{{/imageurl}}
                             {{#url}}<a href="{{url}}">{{text}}</a>{{/url}}{{^url}}{{text}}{{/url}}
                             {{#hasbar}}<div class="progress mt-1 mod-whakaharatau-report-progress" aria-hidden="true"><div class="progress-bar" style="width: {{percent}}%;"></div></div>{{/hasbar}}
-                            {{#audios}}<div class="mod-whakaharatau-report-audio"><span class="small">{{label}}</span><audio controls preload="none" src="{{url}}" aria-label="{{label}}"></audio></div>{{/audios}}
+                            {{#hasaudios}}
+                            <details class="mod-whakaharatau-report-clips">
+                                <summary>{{#str}} report_showclips, mod_whakaharatau {{/str}}</summary>
+                                {{#audios}}<div class="mod-whakaharatau-report-audio"><span class="small">{{label}}</span><audio controls preload="none" src="{{url}}" aria-label="{{label}}"></audio></div>{{/audios}}
+                            </details>
+                            {{/hasaudios}}
                         {{#head}}</th>{{/head}}{{^head}}</td>{{/head}}
                         {{/cells}}
                     </tr>

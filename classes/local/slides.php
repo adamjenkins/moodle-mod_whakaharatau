@@ -54,6 +54,11 @@ final class slides {
     /** @var string[] Audio extensions accepted (checked by content). */
     const AUDIO_TYPES = ['mp3', 'm4a', 'ogg', 'wav'];
 
+    /** @var string[] Major brands of MP4 files that hold sound only. */
+    const MP4_AUDIO_BRANDS = ['M4A ', 'M4B ', 'M4P ', 'F4A ', 'F4B '];
+    /** @var int Boxes read in an MP4 file before giving up: a recording has a few dozen outside its sound data. */
+    const MP4_MAX_BOXES = 5000;
+
     /** @var string Validation problem: the slide has no image. */
     const PROBLEM_NOIMAGE = 'problem_noimage';
     /** @var string Validation problem: no alt text and not decorative. */
@@ -505,7 +510,8 @@ final class slides {
     }
 
     /**
-     * Identify an image or audio file by its first bytes (never trust the extension).
+     * Identify an image or audio file by its first bytes (never trust the extension). An MP4 file is recognised only
+     * by an audio brand here; identify_file() and identify_content() look further.
      *
      * @param string $head at least the first 16 bytes of the file
      * @return string|null canonical extension from IMAGE_TYPES/AUDIO_TYPES, or null when not recognised
@@ -535,17 +541,153 @@ final class slides {
         if (strlen($head) >= 2 && ord($head[0]) === 0xFF && (ord($head[1]) & 0xE0) === 0xE0) {
             return 'mp3';
         }
-        if (substr($head, 4, 4) === 'ftyp') {
+        if (substr($head, 4, 4) === 'ftyp' && in_array(substr($head, 8, 4), self::MP4_AUDIO_BRANDS, true)) {
             return 'm4a';
         }
         return null;
     }
 
     /**
+     * Identify a stored file by its content.
+     *
+     * @param stored_file $file file
+     * @return string|null canonical extension from IMAGE_TYPES/AUDIO_TYPES, or null when not accepted
+     */
+    public static function identify_file(stored_file $file): ?string {
+        $handle = $file->get_content_file_handle();
+        if (!$handle) {
+            return null;
+        }
+        try {
+            return self::identify_handle($handle);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Identify file content.
+     *
+     * @param string $content the whole content
+     * @return string|null canonical extension from IMAGE_TYPES/AUDIO_TYPES, or null when not accepted
+     */
+    public static function identify_content(string $content): ?string {
+        $handle = fopen('php://temp', 'w+b');
+        try {
+            fwrite($handle, $content);
+            rewind($handle);
+            return self::identify_handle($handle);
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Identify open file content: by its first bytes, and for an MP4 file of a general brand by its tracks. Some
+     * phones save sound recordings with such a brand.
+     *
+     * @param resource $handle seekable handle at the start of the file
+     * @return string|null canonical extension, or null when not accepted
+     */
+    private static function identify_handle($handle): ?string {
+        $head = (string) fread($handle, 16);
+        $ext = self::sniff_media_type($head);
+        // Phones write many other brands (isom, mp42, 3gp4 ...), for sound and video alike: the tracks tell.
+        if ($ext === null && substr($head, 4, 4) === 'ftyp' && self::is_audio_only_mp4($handle)) {
+            return 'm4a';
+        }
+        return $ext;
+    }
+
+    /**
+     * Whether an MP4 file has a sound track and no video track.
+     *
+     * @param resource $handle seekable handle
+     * @return bool false also when the file is damaged
+     */
+    private static function is_audio_only_mp4($handle): bool {
+        $size = (int) (fstat($handle)['size'] ?? 0);
+        $handlers = [];
+        $budget = self::MP4_MAX_BOXES;
+        return self::read_mp4_handlers($handle, 0, $size, ['moov', 'trak', 'mdia', 'hdlr'], $handlers, $budget)
+            && in_array('soun', $handlers, true) && !in_array('vide', $handlers, true);
+    }
+
+    /**
+     * Collect the handler types (soun, vide ...) of an MP4 file's tracks from its nested boxes.
+     *
+     * @param resource $handle seekable handle
+     * @param int $start where the boxes to read begin
+     * @param int $end where they end
+     * @param string[] $path box types to go down through, the last one being the handler box
+     * @param string[] $handlers the types found are added here
+     * @param int $budget boxes that may still be read
+     * @return bool false when a box does not fit inside the one around it, or there are too many
+     */
+    private static function read_mp4_handlers(
+        $handle,
+        int $start,
+        int $end,
+        array $path,
+        array &$handlers,
+        int &$budget
+    ): bool {
+        $position = $start;
+        while ($position + 8 <= $end) {
+            if (--$budget < 0 || fseek($handle, $position) !== 0) {
+                return false;
+            }
+            $header = (string) fread($handle, 16);
+            if (strlen($header) < 8) {
+                return false;
+            }
+            $boxsize = unpack('N', $header)[1];
+            $headersize = 8;
+            if ($boxsize === 1) {
+                // The size is in the 64 bits after the type.
+                if (strlen($header) < 16) {
+                    return false;
+                }
+                $boxsize = unpack('J', $header, 8)[1];
+                $headersize = 16;
+            } else if ($boxsize === 0) {
+                // The box goes on to the end.
+                $boxsize = $end - $position;
+            }
+            if ($boxsize < $headersize || $boxsize > $end - $position) {
+                return false;
+            }
+            if (substr($header, 4, 4) === $path[0]) {
+                if (count($path) > 1) {
+                    $inside = self::read_mp4_handlers(
+                        $handle,
+                        $position + $headersize,
+                        $position + $boxsize,
+                        array_slice($path, 1),
+                        $handlers,
+                        $budget
+                    );
+                    if (!$inside) {
+                        return false;
+                    }
+                } else {
+                    // Four bytes of version and flags and four unused come before the type.
+                    if ($boxsize < $headersize + 12 || fseek($handle, $position + $headersize + 8) !== 0) {
+                        return false;
+                    }
+                    $handlers[] = (string) fread($handle, 4);
+                }
+            }
+            $position += $boxsize;
+        }
+        return true;
+    }
+
+    /**
      * Whether a sniffed extension is acceptable for an area.
      *
      * @param string $filearea one of the AREA_* constants
-     * @param string|null $ext result of sniff_media_type()
+     * @param string|null $ext result of identify_file(), identify_content() or sniff_media_type()
      * @return bool
      */
     public static function type_allowed(string $filearea, ?string $ext): bool {
@@ -590,7 +732,7 @@ final class slides {
         int $itemid,
         string $content
     ): stored_file {
-        $ext = self::sniff_media_type(substr($content, 0, 16));
+        $ext = self::identify_content($content);
         if (!self::type_allowed($filearea, $ext)) {
             throw new moodle_exception('invalidmediafile', 'mod_whakaharatau');
         }
@@ -624,7 +766,7 @@ final class slides {
         int $itemid,
         stored_file $source
     ): stored_file {
-        $ext = self::sniff_media_type(self::read_head($source));
+        $ext = self::identify_file($source);
         if (!self::type_allowed($filearea, $ext)) {
             throw new moodle_exception('invalidmediafile', 'mod_whakaharatau');
         }
@@ -848,22 +990,6 @@ final class slides {
     }
 
     // Helpers.
-
-    /**
-     * First bytes of a stored file.
-     *
-     * @param stored_file $file file
-     * @return string up to 16 bytes
-     */
-    private static function read_head(stored_file $file): string {
-        $handle = $file->get_content_file_handle();
-        if (!$handle) {
-            return '';
-        }
-        $head = (string) fread($handle, 16);
-        fclose($handle);
-        return $head;
-    }
 
     /**
      * Clean a plain-text field (alt text, prompt, transcript): no HTML, trimmed. Every way in uses it: the slide

@@ -39,6 +39,9 @@ class restore_whakaharatau_activity_structure_step extends restore_activity_stru
     /** @var bool[] old ids of options that a restored version knows */
     protected $versionoptions = [];
 
+    /** @var int new id of the attempt whose responses are being restored, 0 when that attempt was not restored */
+    protected $currentattemptid = 0;
+
     /**
      * The paths to process.
      *
@@ -186,6 +189,7 @@ class restore_whakaharatau_activity_structure_step extends restore_activity_stru
      */
     protected function process_whakaharatau_attempt($data) {
         global $DB;
+        $this->currentattemptid = 0;
         $data = (object) $data;
         $oldid = $data->id;
         $data->whakaharatauid = $this->get_new_parentid('whakaharatau');
@@ -199,11 +203,13 @@ class restore_whakaharatau_activity_structure_step extends restore_activity_stru
         $data->optionorder = $this->map_optionorder((string) ($data->optionorder ?? ''));
         $newid = $DB->insert_record('whakaharatau_attempt', $data);
         $this->set_mapping('whakaharatau_attempt', $oldid, $newid);
+        $this->currentattemptid = (int) $newid;
     }
 
     /**
      * Restore one response. Responses to slides or options that were deleted before the backup was made are kept
-     * when a restored version tells what they were, else dropped.
+     * when a restored version tells what they were, else dropped. Responses of an attempt that was not restored (its
+     * user is not in the backup) are dropped too: get_new_parentid() would give the attempt restored before it.
      *
      * @param array $data element data
      * @return void
@@ -211,10 +217,10 @@ class restore_whakaharatau_activity_structure_step extends restore_activity_stru
     protected function process_whakaharatau_response($data) {
         global $DB;
         $data = (object) $data;
-        $data->attemptid = $this->get_new_parentid('whakaharatau_attempt');
-        if (!$data->attemptid) {
+        if (!$this->currentattemptid) {
             return;
         }
+        $data->attemptid = $this->currentattemptid;
         $oldslideid = (int) $data->slideid;
         $oldoptionid = (int) $data->optionid;
         $data->slideid = (int) $this->get_mappingid('whakaharatau_slide', $oldslideid);

@@ -28,7 +28,7 @@
     * idprefix - prefix of every DOM id
     * heading - "Review answers"
     * items - list of: slideid, label (e.g. "Slide 3"), imageurl, alttext, prompthtml, promptlang, options
-      (list of: optionid, audiourl, playlabel, pauselabel, state (none, wrong, correct, revealed), marklabel,
+      (list of: clip, audiourl, playlabel, pauselabel, state (none, wrong, correct, revealed), marklabel,
       markicon (tick or wrong, empty for none), transcript)
     * exitlabel - name of the exit X
 
@@ -47,8 +47,8 @@
                 "promptlang": "",
                 "options": [
                     {
-                        "optionid": 21,
-                        "audiourl": "https://example.com/pluginfile.php/40/mod_whakaharatau/optionaudio/21/1/audio.mp3",
+                        "clip": "3f0c9a51d27be8460c1d",
+                        "audiourl": "https://example.com/pluginfile.php/40/mod_whakaharatau/attemptaudio/9/5/3f0c9a51d27be8460c1d/1/audio.mp3",
                         "playlabel": "Play option 1 of 2",
                         "pauselabel": "Pause option 1 of 2",
                         "state": "wrong",
@@ -57,8 +57,8 @@
                         "transcript": "Kei te kai ia."
                     },
                     {
-                        "optionid": 22,
-                        "audiourl": "https://example.com/pluginfile.php/40/mod_whakaharatau/optionaudio/22/1/audio.mp3",
+                        "clip": "b8e17d4402af6c935e70",
+                        "audiourl": "https://example.com/pluginfile.php/40/mod_whakaharatau/attemptaudio/9/5/b8e17d4402af6c935e70/1/audio.mp3",
                         "playlabel": "Play option 2 of 2",
                         "pauselabel": "Pause option 2 of 2",
                         "state": "revealed",
@@ -89,7 +89,7 @@
                         {{/prompthtml}}
                         <ul class="mod-whakaharatau-options">
                             {{#options}}
-                                <li class="mod-whakaharatau-option" data-region="option" data-optionid="{{optionid}}" data-state="{{state}}">
+                                <li class="mod-whakaharatau-option" data-region="option" data-clip="{{clip}}" data-state="{{state}}">
                                     <div class="mod-whakaharatau-option-controls">
                                         <button type="button" class="mod-whakaharatau-btn mod-whakaharatau-play" data-action="play"
                                             data-audiourl="{{audiourl}}"{{^audiourl}} disabled{{/audiourl}}>

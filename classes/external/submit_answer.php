@@ -39,7 +39,7 @@ class submit_answer extends player_api {
         return new external_function_parameters([
             'attemptid' => new external_value(PARAM_INT, 'Attempt id'),
             'slideid' => new external_value(PARAM_INT, 'Slide id'),
-            'optionid' => new external_value(PARAM_INT, 'Option id'),
+            'clip' => new external_value(PARAM_ALPHANUM, 'Name of the option, from the slide data of this attempt'),
             'version' => new external_value(
                 PARAM_INT,
                 'Version of the slide that was shown, 0 = the current one',
@@ -54,15 +54,16 @@ class submit_answer extends player_api {
      *
      * @param int $attemptid attempt id
      * @param int $slideid slide id (must be the current slide)
-     * @param int $optionid option id
+     * @param string $clip name of the option (attempt::get_clip())
      * @param int $version version of the slide that was shown, 0 = the current one
-     * @return array the result of attempt::submit_answer() plus the new state and slides: the answered slide
-     *      (refreshed, e.g. with transcripts once finished), the slide now current and the one after it
+     * @return array the result of attempt::submit_answer(), with names in place of option ids, plus the new state
+     *      and slides: the answered slide (refreshed, e.g. with transcripts once finished), the slide now current
+     *      and the one after it
      */
-    public static function execute(int $attemptid, int $slideid, int $optionid, int $version = 0): array {
+    public static function execute(int $attemptid, int $slideid, string $clip, int $version = 0): array {
         $params = self::validate_parameters(
             self::execute_parameters(),
-            ['attemptid' => $attemptid, 'slideid' => $slideid, 'optionid' => $optionid, 'version' => $version]
+            ['attemptid' => $attemptid, 'slideid' => $slideid, 'clip' => $clip, 'version' => $version]
         );
         $attempt = self::load_own_attempt($params['attemptid'], true);
 
@@ -71,20 +72,21 @@ class submit_answer extends player_api {
         $lock = attempt::lock($attempt->get_id());
         try {
             $attempt = self::load_own_attempt($params['attemptid'], true);
+            // A name that belongs to no option of the slide becomes option 0, which submit_answer() refuses.
             $result = $attempt->submit_answer(
                 (int) $params['slideid'],
-                (int) $params['optionid'],
+                $attempt->find_option((int) $params['slideid'], $params['clip']) ?? 0,
                 (int) $params['version']
             );
         } finally {
             $lock->release();
         }
-        $state = $attempt->get_state();
+        $state = self::state_payload($attempt);
 
         $slides = [];
         // The answered slide, refreshed. It is no longer in the order when a new round dropped it.
         if (in_array((int) $params['slideid'], $attempt->get_slideorder(), true)) {
-            $slides[] = $attempt->get_slide_data((int) $params['slideid']);
+            $slides[] = self::slide_payload($attempt, (int) $params['slideid']);
         }
         if (!$attempt->is_finished()) {
             foreach (self::slides_payload($attempt) as $slide) {
@@ -97,7 +99,15 @@ class submit_answer extends player_api {
         // Transcripts of the answered slide, judged by the round it was answered in: when the answer built a
         // new round, the slide is unfinished again there, and the refreshed slide data hides them.
         $answeredround = $result['newround'] === null ? null : (int) $result['newround'] - 1;
-        $result['transcripts'] = $attempt->get_visible_transcripts((int) $params['slideid'], $answeredround);
+        $result['transcripts'] = self::hide_option_ids(
+            $attempt,
+            $attempt->get_visible_transcripts((int) $params['slideid'], $answeredround)
+        );
+
+        $correctid = $result['correctoptionid'];
+        unset($result['optionid'], $result['correctoptionid']);
+        $result['clip'] = $params['clip'];
+        $result['correctclip'] = $correctid === null ? null : $attempt->get_clip($correctid);
 
         $result['summary'] = $result['summary'] === null ? null : self::clean_summary($result['summary']);
         $result['state'] = $state;
@@ -113,7 +123,7 @@ class submit_answer extends player_api {
     public static function execute_returns(): external_single_structure {
         return new external_single_structure([
             'slideid' => new external_value(PARAM_INT, 'Slide answered'),
-            'optionid' => new external_value(PARAM_INT, 'Option chosen'),
+            'clip' => new external_value(PARAM_ALPHANUM, 'Name of the option chosen'),
             'feedback' => new external_value(PARAM_BOOL, 'Whether feedback is shown during the attempt'),
             'correct' => new external_value(
                 PARAM_BOOL,
@@ -130,9 +140,9 @@ class submit_answer extends player_api {
                 null,
                 NULL_ALLOWED
             ),
-            'correctoptionid' => new external_value(
-                PARAM_INT,
-                'The correct option, only when the slide is finished and feedback is shown',
+            'correctclip' => new external_value(
+                PARAM_ALPHANUM,
+                'Name of the correct option, only when the slide is finished and feedback is shown',
                 VALUE_REQUIRED,
                 null,
                 NULL_ALLOWED
@@ -150,7 +160,7 @@ class submit_answer extends player_api {
             'state' => self::state_structure(),
             'slides' => self::slides_structure(),
             'transcripts' => new external_multiple_structure(new external_single_structure([
-                'optionid' => new external_value(PARAM_INT, 'Option'),
+                'clip' => new external_value(PARAM_ALPHANUM, 'Name of the option'),
                 'transcript' => new external_value(PARAM_RAW, 'Its transcript (plain text)'),
             ]), 'Transcripts of the answered slide the learner may now see'),
         ]);

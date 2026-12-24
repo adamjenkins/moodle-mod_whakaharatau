@@ -99,7 +99,7 @@ class start_attempt extends player_api {
             $lock->release();
         }
         return [
-            'state' => $attempt->get_state(),
+            'state' => self::state_payload($attempt),
             'slides' => self::slides_payload($attempt),
         ];
     }

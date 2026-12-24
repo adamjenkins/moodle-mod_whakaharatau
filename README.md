@@ -11,11 +11,31 @@ a time, or in bulk as a ZIP), and choose:
 - shuffle on or off, and repeat off, all, or missed slides only (Practice),
 - fixed or random option order, tries per slide, feedback after each answer or only at the end,
 - scoring by correct answers or by slides completed, attempts allowed and grading method (Test),
+- the picture's size (fitted to the picture, or a set width) and a fade of its edge, for each slide and the cover,
 - a progress bar, autoplay of a slide's prompt audio, transcripts before answering,
 - whether the activity runs inline on the course page as well as on its own page.
 
 Site administrators set the defaults (with "Advanced" and "Locked" flags) under
 *Site administration > Plugins > Activity modules > Listening practice*.
+
+Recordings are MP3, M4A, OGG or WAV. Files are checked by content: a video or a photo is refused whatever its name.
+
+### Changing the settings while learners are working
+
+Mode, shuffle and repeat are fixed for an attempt when it starts. Tries, feedback, scoring and review follow the
+current settings, so correcting a wrong setting also applies to attempts in progress. A finished attempt keeps its score.
+
+### Reports
+
+- **Report**: attempts, learners, answers, questions and versions. Every heading sorts, results can be filtered by
+  learner, cohort and dates, and every table can be downloaded.
+- **Versions**: editing a question that has been answered starts a new version of it, and the report compares each
+  version with the one before. The change is shown only when enough learners answered both (site setting
+  *Smallest result to compare versions*, 5 by default); with fewer it says "Too few to compare".
+- **Anonymised report**: question results without learners, with small results hidden (site setting *Smallest
+  anonymised result*).
+- **Listening practice results**: Test results across the activities of a course, a category or the site, with
+  progress and before-and-after comparison.
 
 ## Requirements
 

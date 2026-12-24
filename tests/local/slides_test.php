@@ -235,6 +235,8 @@ final class slides_test extends \advanced_testcase {
             'mp3 id3' => ['ID3' . "\x03\x00", 'mp3'],
             'mp3 frame' => ["\xFF\xFB\x90\xC4", 'mp3'],
             'm4a' => ["\x00\x00\x00\x20ftypM4A ", 'm4a'],
+            'heic photo' => ["\x00\x00\x00\x18ftypheic", null],
+            'quicktime' => ["\x00\x00\x00\x14ftypqt  ", null],
             'svg' => ['<svg xmlns="http://www.w3.org/2000/svg">', null],
             'html' => ['<html><script>', null],
             'empty' => ['', null],
@@ -251,6 +253,92 @@ final class slides_test extends \advanced_testcase {
     #[DataProvider('sniff_provider')]
     public function test_sniff_media_type(string $head, ?string $expected): void {
         $this->assertSame($expected, slides::sniff_media_type($head));
+    }
+
+    /**
+     * An MP4 box.
+     *
+     * @param string $type four letters
+     * @param string $content what is in it
+     * @param bool $long write the size in 64 bits
+     * @return string
+     */
+    private static function box(string $type, string $content, bool $long = false): string {
+        return $long ? pack('N', 1) . $type . pack('J', strlen($content) + 16) . $content :
+            pack('N', strlen($content) + 8) . $type . $content;
+    }
+
+    /**
+     * An MP4 file with a track of each given kind.
+     *
+     * @param string $brand major brand
+     * @param string[] $handlers soun, vide ...
+     * @param bool $long write the sizes of the outer boxes in 64 bits
+     * @return string
+     */
+    private static function mp4(string $brand, array $handlers, bool $long = false): string {
+        $tracks = self::box('mvhd', str_repeat("\x00", 100));
+        foreach ($handlers as $handler) {
+            $hdlr = self::box('hdlr', str_repeat("\x00", 8) . $handler . str_repeat("\x00", 13));
+            $tracks .= self::box('trak', self::box('tkhd', str_repeat("\x00", 84)) .
+                self::box('mdia', self::box('mdhd', str_repeat("\x00", 24)) . $hdlr));
+        }
+        return self::box('ftyp', $brand . "\x00\x00\x02\x00" . 'isom') . self::box('mdat', 'sound', $long) .
+            self::box('moov', $tracks, $long);
+    }
+
+    /**
+     * MP4 files and whether they are accepted as a recording.
+     *
+     * @return array
+     */
+    public static function mp4_provider(): array {
+        $sound = self::mp4('isom', ['soun']);
+        return [
+            'audio brand' => [self::mp4('M4A ', ['soun']), true],
+            'phone recording' => [$sound, true],
+            'phone recording, other brand' => [self::mp4('mp42', ['soun']), true],
+            'phone recording, 3GPP brand' => [self::mp4('3gp4', ['soun']), true],
+            '3GPP video' => [self::mp4('3gp4', ['vide', 'soun']), false],
+            '64-bit sizes' => [self::mp4('isom', ['soun'], true), true],
+            'video with sound' => [self::mp4('isom', ['vide', 'soun']), false],
+            'video, sound first' => [self::mp4('mp42', ['soun', 'vide']), false],
+            'no tracks' => [self::mp4('isom', []), false],
+            'heic photo' => [self::mp4('heic', []), false],
+            'cut short' => [substr($sound, 0, -20), false],
+            'box larger than the file' => [str_replace(pack('N', 13) . 'mdat', pack('N', 0x7FFFFFFF) . 'mdat', $sound), false],
+            'box smaller than its header' => [str_replace(pack('N', 13) . 'mdat', pack('N', 2) . 'mdat', $sound), false],
+        ];
+    }
+
+    /**
+     * MP4 is a container for video and photos too: only files with sound and no video are recordings.
+     *
+     * @param string $content file content
+     * @param bool $accepted whether it may be stored as a clip
+     * @return void
+     */
+    #[DataProvider('mp4_provider')]
+    public function test_only_sound_is_accepted_as_a_recording(string $content, bool $accepted): void {
+        $this->resetAfterTest();
+        [$instance, $context] = $this->setup_activity();
+        $slide = $this->modgen()->create_slide(['whakaharatauid' => $instance->id]);
+        $optionid = (int) $slide->options[0]->id;
+        $source = get_file_storage()->create_file_from_string(['contextid' => $context->id,
+            'component' => 'mod_whakaharatau', 'filearea' => 'phpunit', 'itemid' => 0, 'filepath' => '/',
+            'filename' => 'recording.m4a'], $content);
+        $calls = [
+            fn() => slides::save_file_from_string($context, slides::AREA_AUDIO, $optionid, $content),
+            fn() => slides::save_file_from_stored_file($context, slides::AREA_AUDIO, $optionid, $source),
+        ];
+        foreach ($calls as $call) {
+            try {
+                $name = $call()->get_filename();
+            } catch (\moodle_exception $e) {
+                $name = $e->errorcode;
+            }
+            $this->assertSame($accepted ? 'audio.m4a' : 'invalidmediafile', $name);
+        }
     }
 
     public function test_type_allowed_and_area_kind(): void {

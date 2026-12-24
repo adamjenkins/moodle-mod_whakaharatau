@@ -337,7 +337,8 @@ function whakaharatau_scale_used_anywhere($scaleid): bool {
 }
 
 /**
- * Serve the plugin's files: slideimage, slideprompt, optionaudio, cover.
+ * Serve the plugin's files: slideimage, slideprompt, cover, a learner's own clips (attemptaudio), and for staff
+ * optionaudio and version.
  *
  * URL: pluginfile.php/{contextid}/mod_whakaharatau/{area}/{itemid}/{revision}/{filename}; the revision
  * segment only defeats the browser cache and is ignored here. Byte ranges are served by send_stored_file()
@@ -359,7 +360,8 @@ function whakaharatau_pluginfile($course, $cm, $context, $filearea, $args, $forc
     if (
         !in_array(
             $filearea,
-            [slides::AREA_IMAGE, slides::AREA_PROMPT, slides::AREA_AUDIO, slides::AREA_COVER, versions::AREA],
+            [slides::AREA_IMAGE, slides::AREA_PROMPT, slides::AREA_AUDIO, slides::AREA_COVER, versions::AREA,
+                attempt::AREA_AUDIO],
             true
         )
     ) {
@@ -367,26 +369,20 @@ function whakaharatau_pluginfile($course, $cm, $context, $filearea, $args, $forc
     }
     require_course_login($course, true, $cm);
     require_capability('mod/whakaharatau:view', $context);
-    if ($filearea === versions::AREA) {
-        // Old versions are shown in the reports only.
-        if (!has_any_capability(['mod/whakaharatau:viewreports', 'mod/whakaharatau:exportanonymised'], $context)) {
-            return false;
-        }
-    }
-
-    if (count($args) < 2) {
-        return false;
-    }
-    $itemid = (int) array_shift($args);
-    $filename = array_pop($args);
-    $file = get_file_storage()->get_file($context->id, slides::COMPONENT, $filearea, $itemid, '/', $filename);
-    if (!$file || $file->is_directory()) {
+    $file = whakaharatau_get_served_file($cm, $context, $filearea, $args);
+    if (!$file) {
         return false;
     }
     // Only media of the accepted types is shown inline; anything else is downloaded.
     $ext = strtolower(pathinfo($file->get_filename(), PATHINFO_EXTENSION));
     if ($filearea === versions::AREA) {
         $types = array_merge(slides::IMAGE_TYPES, slides::AUDIO_TYPES);
+    } else if ($filearea === attempt::AREA_AUDIO) {
+        $types = slides::AUDIO_TYPES;
+        // The address belongs to one learner.
+        $options['cacheability'] = 'private';
+        // The time of the file would tell the order the clips were entered in. Browsers check the content hash instead.
+        header_register_callback(fn() => header_remove('Last-Modified'));
     } else {
         $types = slides::area_kind($filearea) === 'image' ? slides::IMAGE_TYPES : slides::AUDIO_TYPES;
     }
@@ -394,6 +390,53 @@ function whakaharatau_pluginfile($course, $cm, $context, $filearea, $args, $forc
         $forcedownload = true;
     }
     send_stored_file($file, DAYSECS, 0, $forcedownload, $options);
+}
+
+/**
+ * The file whakaharatau_pluginfile() serves to the current user, after the course login and view checks.
+ *
+ * Learners get the clips of a slide only through their own attempt (attempt::get_clip()): the address of an option's
+ * audio holds its id, and ids tell the order the teacher entered the clips in.
+ *
+ * @param stdClass|cm_info $cm course module
+ * @param context $context module context
+ * @param string $filearea one of the areas whakaharatau_pluginfile() accepts
+ * @param array $args remaining path arguments
+ * @return stored_file|null null when it is refused or not found
+ */
+function whakaharatau_get_served_file($cm, $context, string $filearea, array $args): ?stored_file {
+    global $DB, $USER;
+    if ($filearea === attempt::AREA_AUDIO) {
+        // Path: attempt id, slide id, clip name, revision, file name.
+        if (count($args) !== 5) {
+            return null;
+        }
+        [$attemptid, $slideid, $clip] = $args;
+        $owned = $DB->record_exists('whakaharatau_attempt', ['id' => (int) $attemptid, 'userid' => $USER->id,
+            'whakaharatauid' => $cm->instance]);
+        if (!$owned) {
+            return null;
+        }
+        $optionid = attempt::get_by_id((int) $attemptid)->find_option((int) $slideid, (string) $clip);
+        return $optionid === null ? null : slides::get_file($context, slides::AREA_AUDIO, $optionid);
+    }
+
+    // Clips by option id are for the edit and report pages, old versions for the reports.
+    $staffcapabilities = [
+        slides::AREA_AUDIO => ['mod/whakaharatau:manage', 'mod/whakaharatau:viewreports',
+            'mod/whakaharatau:exportanonymised'],
+        versions::AREA => ['mod/whakaharatau:viewreports', 'mod/whakaharatau:exportanonymised'],
+    ];
+    if (isset($staffcapabilities[$filearea]) && !has_any_capability($staffcapabilities[$filearea], $context)) {
+        return null;
+    }
+    if (count($args) < 2) {
+        return null;
+    }
+    $itemid = (int) array_shift($args);
+    $filename = array_pop($args);
+    $file = get_file_storage()->get_file($context->id, slides::COMPONENT, $filearea, $itemid, '/', $filename);
+    return !$file || $file->is_directory() ? null : $file;
 }
 
 /**

@@ -563,7 +563,8 @@ class activity_tables {
     }
 
     /**
-     * The versions of the questions that have been changed, each compared with the version before it.
+     * The versions of the questions that have been changed, each compared with the version before it when enough
+     * learners answered both.
      *
      * @return report_table
      */
@@ -584,6 +585,7 @@ class activity_tables {
             ->column('firsttrychange', self::str('report_firsttrychange'), true);
         $totals = report_data::get_totals($this->data->get_results());
         $rows = versions::get_all((int) $this->instance->id);
+        $minimum = instance_settings::get_compare_minimum();
         $previous = null;
         foreach ($this->get_ordered_questions($totals) as $question) {
             if (count($rows[$question->slideid] ?? []) < 2) {
@@ -605,7 +607,14 @@ class activity_tables {
                         'url' => $option->audiourl->out(false)];
                 }
             }
-            $change = fn(?float $now, ?float $before) => $now === null || $before === null ? null : $now - $before;
+            $learners = $total->learners ?? 0;
+            $toofew = $previous && min($learners, $previous->learners) < $minimum;
+            $change = function (?float $now, ?float $before) use ($toofew): array {
+                if ($toofew) {
+                    return report_table::cell(self::str('report_toofewtocompare'), '');
+                }
+                return report_table::percent($now === null || $before === null ? null : $now - $before, false, true);
+            };
             $table->add_row([
                 'number' => report_table::cell($question->numbertext, $question->numbersort),
                 'slideid' => report_table::cell(abs($question->slideid)),
@@ -617,13 +626,14 @@ class activity_tables {
                 'content' => report_table::cell(self::str('report_correctis', $this->get_correct_label($question)), null, [
                     'audios' => $audios]),
                 'changed' => report_table::cell($previous ? $this->get_changes($previous->question, $question) : ''),
-                'learners' => report_table::cell($total->learners ?? 0),
+                'learners' => report_table::cell($learners),
                 'correctpercent' => report_table::percent($correct, true),
-                'correctchange' => report_table::percent($change($correct, $previous->correct ?? null), false, true),
+                'correctchange' => $change($correct, $previous->correct ?? null),
                 'firsttrypercent' => report_table::percent($firsttry, true),
-                'firsttrychange' => report_table::percent($change($firsttry, $previous->firsttry ?? null), false, true),
+                'firsttrychange' => $change($firsttry, $previous->firsttry ?? null),
             ]);
-            $previous = (object) ['question' => $question, 'correct' => $correct, 'firsttry' => $firsttry];
+            $previous = (object) ['question' => $question, 'learners' => $learners, 'correct' => $correct,
+                'firsttry' => $firsttry];
         }
         return $table;
     }

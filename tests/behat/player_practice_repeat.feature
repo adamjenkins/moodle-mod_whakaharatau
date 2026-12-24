@@ -27,7 +27,8 @@ Feature: Practise with Repeat All until I leave
     Given I am on the "L1" "activity" page logged in as "student1"
     And I should see "Repeats until you leave"
     When I press the whakaharatau "start" button with the keyboard
-    And I choose option 1 on the whakaharatau slide with the keyboard
+    Then the recordings on the whakaharatau slide should not say when they were uploaded
+    When I choose option 1 on the whakaharatau slide with the keyboard
     And I press the whakaharatau "next" button with the keyboard
     And I choose option 1 on the whakaharatau slide with the keyboard
     And I choose option 2 on the whakaharatau slide with the keyboard

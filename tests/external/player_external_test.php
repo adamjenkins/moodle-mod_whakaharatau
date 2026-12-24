@@ -17,6 +17,7 @@
 namespace mod_whakaharatau\external;
 
 use core_external\external_api;
+use mod_whakaharatau\local\attempt;
 use mod_whakaharatau\local\instance_settings;
 
 /**
@@ -76,8 +77,19 @@ final class player_external_test extends \core_external\tests\externallib_testca
      * @return array
      */
     private function submit(int $attemptid, int $slideid, int $optionid): array {
-        $result = submit_answer::execute($attemptid, $slideid, $optionid);
+        $result = submit_answer::execute($attemptid, $slideid, $this->clip($attemptid, $optionid));
         return external_api::clean_returnvalue(submit_answer::execute_returns(), $result);
+    }
+
+    /**
+     * The name the browser knows an option by.
+     *
+     * @param int $attemptid attempt id
+     * @param int $optionid option id
+     * @return string
+     */
+    private function clip(int $attemptid, int $optionid): string {
+        return attempt::get_by_id($attemptid)->get_clip($optionid);
     }
 
     /**
@@ -105,7 +117,7 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $result = $this->start((int) $instance->cmid);
         $json = json_encode($result);
         $this->assertStringNotContainsString('iscorrect', $json);
-        $this->assertStringNotContainsString('correctoptionid', $json);
+        $this->assertStringNotContainsString('correctclip', $json);
         $this->assertCount(2, $result['state']['slides']);
         $this->assertSame(0, $result['state']['position']);
         foreach ($result['state']['slides'] as $slide) {
@@ -136,7 +148,7 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $wrong = $this->submit($attemptid, $slideid, $optionids[0]);
         $this->assertFalse($wrong['correct']);
         $this->assertFalse($wrong['slidefinished']);
-        $this->assertNull($wrong['correctoptionid']);
+        $this->assertNull($wrong['correctclip']);
         $this->assertNull($wrong['summary']);
 
         // The same option can't be chosen twice.
@@ -151,7 +163,7 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $right = $this->submit($attemptid, $slideid, $optionids[1]);
         $this->assertTrue($right['correct']);
         $this->assertTrue($right['slidefinished']);
-        $this->assertSame($optionids[1], $right['correctoptionid']);
+        $this->assertSame($this->clip($attemptid, $optionids[1]), $right['correctclip']);
         $this->assertSame(1, $right['state']['position']);
         $this->assertSame($slideid, $right['slides'][0]['slideid']);
         $this->assertNotNull($right['slides'][0]['options'][0]['transcript']);
@@ -171,12 +183,12 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $result = $this->submit($attemptid, $slideid, $optionids[0]);
         $this->assertFalse($result['feedback']);
         $this->assertNull($result['correct']);
-        $this->assertNull($result['correctoptionid']);
+        $this->assertNull($result['correctclip']);
         $this->assertTrue($result['slidefinished']);
         $this->assertNull($result['state']['slides'][0]['correct']);
         $this->assertSame('chosen', $result['state']['slides'][0]['options'][array_search(
-            $optionids[0],
-            array_column($result['state']['slides'][0]['options'], 'optionid')
+            $this->clip($attemptid, $optionids[0]),
+            array_column($result['state']['slides'][0]['options'], 'clip')
         )]['state']);
     }
 
@@ -195,7 +207,11 @@ final class player_external_test extends \core_external\tests\externallib_testca
                 if ($call === 'state') {
                     get_attempt_state::execute($start['state']['attemptid'], []);
                 } else if ($call === 'submit') {
-                    submit_answer::execute($start['state']['attemptid'], $slideid, $optionids[1]);
+                    submit_answer::execute(
+                        $start['state']['attemptid'],
+                        $slideid,
+                        $this->clip($start['state']['attemptid'], $optionids[1])
+                    );
                 } else {
                     finish_attempt::execute($start['state']['attemptid'], true);
                 }
@@ -250,7 +266,7 @@ final class player_external_test extends \core_external\tests\externallib_testca
         // An unfinished Test attempt reveals nothing, and a finished one can't be answered.
         try {
             [$slideid, $optionids] = $this->current_slide($start['state'], $slides);
-            submit_answer::execute($attemptid, $slideid, $optionids[1]);
+            submit_answer::execute($attemptid, $slideid, $this->clip($attemptid, $optionids[1]));
             $this->fail('Exception expected');
         } catch (\moodle_exception $e) {
             $this->assertSame('attemptfinished', $e->errorcode);
@@ -267,8 +283,8 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $this->assertTrue($result['summary']['canreview']);
         $this->assertCount(2, $result['review']);
         // Finished without answering while more attempts are allowed: the key stays hidden.
-        $this->assertNull($result['review'][0]['correctoptionid']);
-        $this->assertNull($result['review'][1]['correctoptionid']);
+        $this->assertNull($result['review'][0]['correctclip']);
+        $this->assertNull($result['review'][1]['correctclip']);
     }
 
     public function test_finish_attempt_review_reveals_when_no_attempts_left(): void {
@@ -279,7 +295,7 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $result = finish_attempt::execute($start['state']['attemptid'], true);
         $result = external_api::clean_returnvalue(finish_attempt::execute_returns(), $result);
         $this->assertCount(2, $result['review']);
-        $this->assertNotNull($result['review'][0]['correctoptionid']);
+        $this->assertNotNull($result['review'][0]['correctclip']);
     }
 
     public function test_renderer_renders_player(): void {
@@ -308,8 +324,8 @@ final class player_external_test extends \core_external\tests\externallib_testca
         $this->resetAfterTest();
         $PAGE->set_url('/');
         $renderer = $PAGE->get_renderer('core');
-        $option = ['optionid' => 1, 'number' => 1, 'audiourl' => 'https://example.com/a.mp3', 'transcript' => 'Kia ora',
-            'playlabel' => 'Play', 'pauselabel' => 'Pause', 'chooselabel' => 'Choose'];
+        $option = ['clip' => '3f0c9a51d27be8460c1d', 'number' => 1, 'audiourl' => 'https://example.com/a.mp3',
+            'transcript' => 'Kia ora', 'playlabel' => 'Play', 'pauselabel' => 'Pause', 'chooselabel' => 'Choose'];
         $html = $renderer->render_from_template('mod_whakaharatau/player_slide', [
             'idprefix' => 'p', 'slideid' => 1, 'slidelabel' => 'Slide 1 of 1', 'showprogress' => true, 'number' => 1,
             'count' => 1, 'percent' => 100, 'imageurl' => 'https://example.com/i.png', 'alttext' => 'A <b>', 'prompthtml' => '',

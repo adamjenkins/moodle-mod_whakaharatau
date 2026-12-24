@@ -119,6 +119,25 @@ class behat_mod_whakaharatau extends behat_base {
     }
 
     /**
+     * Fetch every recording of the current slide and check that no answer carries the time of its file.
+     *
+     * @Then the recordings on the whakaharatau slide should not say when they were uploaded
+     */
+    public function recordings_should_not_say_when_they_were_uploaded(): void {
+        $this->find_visible_in_player('[data-region="slide"] [data-audiourl]', 'a recording');
+        $js = '(function() {' .
+            'var seen = [];' .
+            'document.querySelectorAll(\'[data-region="slide"] [data-region="option"] [data-audiourl]\').forEach(function(el) {' .
+            'var x = new XMLHttpRequest(); x.open("GET", el.getAttribute("data-audiourl"), false); x.send();' .
+            'seen.push(x.status + " " + (x.getResponseHeader("Last-Modified") || "none"));' .
+            '}); return seen.join(", "); })()';
+        $actual = (string) $this->getSession()->evaluateScript('return ' . $js . ';');
+        if (!preg_match('/^200 none(, 200 none)*$/', $actual)) {
+            throw new ExpectationException("The recordings answered: \"$actual\"", $this->getSession());
+        }
+    }
+
+    /**
      * Check that the given player button is the focused element.
      *
      * @Then the whakaharatau :action button should have the focus

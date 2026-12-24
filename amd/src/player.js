@@ -129,7 +129,7 @@ class Player {
         this.slideData = new Map();
         /** @var {string} what the card shows: start, slide, banner, end, review */
         this.view = 'start';
-        /** @var {Object|null} the slide on screen: slideid, finished, labels, options (Map optionid => state) */
+        /** @var {Object|null} the slide on screen: slideid, finished, labels, options (Map clip name => state) */
         this.current = null;
         /** @var {Object|null} the last submit_answer result */
         this.result = null;
@@ -429,7 +429,7 @@ class Player {
             exitlabel,
             nextlabel,
             options: data.options.map((option) => ({
-                optionid: option.optionid,
+                clip: option.clip,
                 number: option.number,
                 audiourl: option.audiourl || '',
                 transcript: option.transcript || '',
@@ -446,7 +446,7 @@ class Player {
             version: data.version,
             finished: slidestate.finished,
             labels,
-            options: new Map(slidestate.options.map((option) => [option.optionid, option.state])),
+            options: new Map(slidestate.options.map((option) => [option.clip, option.state])),
         };
         this.applyOptionStates();
         this.prefetch(data, nextstate ? this.slideData.get(nextstate.slideid) : null);
@@ -471,7 +471,7 @@ class Player {
         }
         slide.classList.toggle('is-finished', this.current.finished);
         slide.querySelectorAll('[data-region="option"]').forEach((row) => {
-            const state = this.current.options.get(Number(row.dataset.optionid)) || 'none';
+            const state = this.current.options.get(row.dataset.clip) || 'none';
             const labels = this.current.labels[Number(row.dataset.number) - 1];
             const button = row.querySelector('[data-action="choose"]');
             const icon = row.querySelector('[data-region="chooseicon"]');
@@ -492,13 +492,13 @@ class Player {
      * Show the transcripts the server now allows for the slide on screen.
      *
      * @param {number} slideid slide id
-     * @param {Array|undefined} transcripts [{optionid, transcript}] from submit_answer; default: the slide's data
+     * @param {Array|undefined} transcripts [{clip, transcript}] from submit_answer; default: the slide's data
      */
     updateTranscripts(slideid, transcripts) {
         const data = this.slideData.get(slideid);
         const list = transcripts || (data ? data.options : []);
         list.forEach((option) => {
-            const row = this.card.querySelector(`[data-region="option"][data-optionid="${option.optionid}"]`);
+            const row = this.card.querySelector(`[data-region="option"][data-clip="${option.clip}"]`);
             const transcript = row ? row.querySelector('[data-region="transcript"]') : null;
             if (transcript && option.transcript) {
                 transcript.textContent = option.transcript;
@@ -516,14 +516,14 @@ class Player {
         if (!row || !this.current || this.current.finished || this.view !== 'slide') {
             return;
         }
-        const optionid = Number(row.dataset.optionid);
-        if ((this.current.options.get(optionid) || 'none') !== 'none') {
+        const clip = row.dataset.clip;
+        if ((this.current.options.get(clip) || 'none') !== 'none') {
             return;
         }
         const response = await call('mod_whakaharatau_submit_answer', {
             attemptid: this.state.attemptid,
             slideid: this.current.slideid,
-            optionid: optionid,
+            clip: clip,
             version: this.current.version,
         });
         this.result = response;
@@ -533,7 +533,7 @@ class Player {
         }
         this.acceptState(response.state, response.slides);
 
-        const {rowstate, revealednumber} = this.markRows(optionid, response);
+        const {rowstate, revealednumber} = this.markRows(clip, response);
         this.applyOptionStates();
         this.updateTranscripts(response.slideid, response.transcripts);
 
@@ -581,23 +581,23 @@ class Player {
     /**
      * Record the state of the chosen row, and of the revealed correct row when the slide is finished.
      *
-     * @param {Number} optionid the chosen option
+     * @param {String} clip name of the chosen option
      * @param {Object} response the submit_answer response
      * @returns {Object} the chosen row's state and the revealed row's number (0 if none)
      */
-    markRows(optionid, response) {
+    markRows(clip, response) {
         let rowstate = 'chosen';
         if (response.feedback) {
             rowstate = response.correct ? 'correct' : 'wrong';
         }
-        this.current.options.set(optionid, rowstate);
+        this.current.options.set(clip, rowstate);
         let revealednumber = 0;
         if (response.slidefinished) {
             this.current.finished = true;
-            if (response.correctoptionid && response.correctoptionid !== optionid) {
-                this.current.options.set(response.correctoptionid, 'revealed');
+            if (response.correctclip && response.correctclip !== clip) {
+                this.current.options.set(response.correctclip, 'revealed');
                 const correctrow = this.card.querySelector(
-                    `[data-region="option"][data-optionid="${response.correctoptionid}"]`);
+                    `[data-region="option"][data-clip="${response.correctclip}"]`);
                 revealednumber = correctrow ? Number(correctrow.dataset.number) : 0;
             }
         }
@@ -881,14 +881,14 @@ class Player {
             const count = item.slide.options.length;
             const labels = await this.rowLabels(count);
             const options = await Promise.all(item.slide.options.map(async(option) => {
-                const chosen = item.chosen.includes(option.optionid);
+                const chosen = item.chosen.includes(option.clip);
                 let state = chosen ? 'wrong' : 'none';
-                if (option.optionid === item.correctoptionid) {
+                if (option.clip === item.correctclip) {
                     state = chosen ? 'correct' : 'revealed';
                 }
                 const markkeys = {correct: 'reviewcorrect', wrong: 'reviewwrong', revealed: 'reviewrevealed'};
                 return {
-                    optionid: option.optionid,
+                    clip: option.clip,
                     audiourl: option.audiourl || '',
                     playlabel: labels[option.number - 1].play,
                     pauselabel: labels[option.number - 1].pause,

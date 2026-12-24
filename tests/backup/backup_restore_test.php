@@ -276,6 +276,42 @@ final class backup_restore_test extends \advanced_testcase {
     }
 
     /**
+     * An attempt whose user is not in the backup is left out, with its answers: they must not be added to the attempt
+     * restored before it.
+     *
+     * @return void
+     */
+    public function test_answers_of_unknown_user_do_not_move_to_another_attempt(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $this->setup_data();
+        /** @var \mod_whakaharatau_generator $modgen */
+        $modgen = $this->getDataGenerator()->get_plugin_generator('mod_whakaharatau');
+        $attempts = [];
+        foreach (['gone', 'after'] as $name) {
+            $user = $this->getDataGenerator()->create_and_enrol($this->course, 'student');
+            $attempts[$name] = $modgen->create_attempt(['whakaharatauid' => $this->instance->id, 'userid' => $user->id,
+                'answers' => ['wrongthenright', 'right', 'right'], 'finish' => true])->get_id();
+        }
+        // No user has this id, so the backup holds the attempt without its user.
+        $unknown = 1 + (int) $DB->get_field_sql('SELECT MAX(id) FROM {user}');
+        $DB->set_field('whakaharatau_attempt', 'userid', $unknown, ['id' => $attempts['gone']]);
+        $count = fn(int $attemptid): int => $DB->count_records('whakaharatau_response', ['attemptid' => $attemptid]);
+        $expected = array_map($count, [$this->finishedid, $this->inprogressid, $attempts['after']]);
+        $this->assertGreaterThan(0, $count($attempts['gone']));
+
+        $restored = $this->backup_and_restore(true);
+        $newids = array_map('intval', array_keys($DB->get_records(
+            'whakaharatau_attempt',
+            ['whakaharatauid' => $restored->id],
+            'id ASC'
+        )));
+        $this->assertCount(3, $newids);
+        $this->assertSame($expected, array_map($count, $newids));
+    }
+
+    /**
      * A backup is input: hostile slide and option fields are cleaned on restore as the forms clean them, and the
      * instance settings are clamped.
      *

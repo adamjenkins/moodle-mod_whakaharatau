@@ -49,6 +49,9 @@ class attempt {
     /** @var string Option state: not chosen, shown as the answer because the tries ran out. */
     const OPTION_REVEALED = 'revealed';
 
+    /** @var string Area name in the address of a clip served to the owner of an attempt. No file is stored in it. */
+    const AREA_AUDIO = 'attemptaudio';
+
     /** @var stdClass whakaharatau_attempt record */
     protected $record;
     /** @var stdClass whakaharatau record */
@@ -475,6 +478,66 @@ class attempt {
     }
 
     /**
+     * The name the browser knows an option by in this attempt. Option ids rise in the order the teacher entered the
+     * clips, so they are never sent to the learner; this name says nothing about the order, and stays the same when
+     * the teacher adds or removes a clip during the attempt.
+     *
+     * @param int $optionid option id
+     * @return string 20 hexadecimal digits
+     */
+    public function get_clip(int $optionid): string {
+        return substr(hash_hmac('sha256', $this->get_id() . '/' . $optionid, get_site_identifier()), 0, 20);
+    }
+
+    /**
+     * The option of a slide that get_clip() gave a name.
+     *
+     * @param int $slideid slide id
+     * @param string $clip name from the browser
+     * @return int|null option id, or null when no option of this activity's slide has that name
+     */
+    public function find_option(int $slideid, string $clip): ?int {
+        $slide = slides::get_slide($slideid, IGNORE_MISSING);
+        if (!$slide || (int) $slide->whakaharatauid !== (int) $this->instance->id) {
+            return null;
+        }
+        foreach (array_keys(slides::get_options($slideid)) as $optionid) {
+            if (hash_equals($this->get_clip((int) $optionid), $clip)) {
+                return (int) $optionid;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Address of an option's audio for the owner of the attempt:
+     * pluginfile.php/{ctx}/mod_whakaharatau/attemptaudio/{attemptid}/{slideid}/{clip}/{rev}/{name}.
+     *
+     * The revision changes with the content, so a replaced clip is never served from the browser cache. It is not the
+     * time of the file, which would tell the order the clips were entered in.
+     *
+     * @param int $slideid slide id
+     * @param int $optionid option id
+     * @return \moodle_url|null null when the option has no audio
+     */
+    protected function get_audio_url(int $slideid, int $optionid): ?\moodle_url {
+        $file = slides::get_file($this->context, slides::AREA_AUDIO, $optionid);
+        if (!$file) {
+            return null;
+        }
+        $clip = $this->get_clip($optionid);
+        $revision = substr(sha1($clip . $file->get_contenthash()), 0, 10);
+        return \moodle_url::make_pluginfile_url(
+            $this->context->id,
+            slides::COMPONENT,
+            self::AREA_AUDIO,
+            $this->get_id(),
+            "/$slideid/$clip/$revision/",
+            $file->get_filename()
+        );
+    }
+
+    /**
      * Tries allowed per slide (0 = until correct).
      *
      * @return int
@@ -590,7 +653,8 @@ class attempt {
     // State for the player.
 
     /**
-     * The attempt's state for the player. Never contains the correct option of an unfinished slide.
+     * The attempt's state for the player. Never contains the correct option of an unfinished slide. The external
+     * functions replace each optionid by get_clip() before it leaves the server.
      *
      * @return array keys: attemptid, attempt, mode, finished, round, repeatmode, shuffle, feedback (bool),
      *      position (0-based first unfinished slide of the round), slidecount (slides in this round),
@@ -672,7 +736,7 @@ class attempt {
     /**
      * Media and text of a slide for the player, in this round's option order. Never says which option is
      * correct. Transcripts are included only when the teacher shows them before answering, or once the
-     * slide is finished (or the attempt is finished).
+     * slide is finished (or the attempt is finished). The external functions replace each optionid by get_clip().
      *
      * @param int $slideid slide id (must belong to this activity)
      * @return array keys: slideid, version (int), imageurl (string|null), alttext (plain text), decorative (bool),
@@ -690,7 +754,7 @@ class attempt {
         $options = [];
         foreach ($this->get_optionorder($slideid) as $j => $optionid) {
             $option = $alloptions[$optionid];
-            $url = slides::get_file_url($this->context, slides::AREA_AUDIO, $optionid);
+            $url = $this->get_audio_url($slideid, $optionid);
             $transcript = trim((string) $option->transcript);
             $options[] = [
                 'optionid' => $optionid,
@@ -753,10 +817,12 @@ class attempt {
             return [];
         }
         $list = [];
-        foreach (slides::get_options($slideid) as $option) {
-            $transcript = trim((string) $option->transcript);
+        $options = slides::get_options($slideid);
+        // In the order the learner sees, not the teacher's.
+        foreach ($this->get_optionorder($slideid) as $optionid) {
+            $transcript = trim((string) $options[$optionid]->transcript);
             if ($transcript !== '') {
-                $list[] = ['optionid' => (int) $option->id, 'transcript' => $transcript];
+                $list[] = ['optionid' => $optionid, 'transcript' => $transcript];
             }
         }
         return $list;

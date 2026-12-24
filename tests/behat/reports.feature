@@ -58,3 +58,17 @@ Feature: Read and sort the listening practice reports
     Then I should see "75%" in the "Kurī" "table_row"
     When I click on "Progress" "link" in the "region-main" "region"
     Then I should see "50%" in the "Aroha Ngata" "table_row"
+
+  @javascript
+  Scenario: The clips of each version of a question are played from a closed section
+    # Changing an answered question starts version 2.
+    Given I am on the "L1" "mod_whakaharatau > Edit slides" page logged in as "teacher1"
+    And I click on "Edit" "link" in the "A dog barking" "list_item"
+    And I set the field "Alternative text" to "A dog barking loudly"
+    And I press "Save slide"
+    When I am on the "L1" "mod_whakaharatau > Report" page
+    And I click on "Versions" "link" in the "region-main" "region"
+    Then I should not see "Clip 2 (ngeru)" in the "A dog barking loudly" "table_row"
+    When I click on "Show clips" "text" in the "A dog barking loudly" "table_row"
+    Then I should see "Clip 2 (ngeru)" in the "A dog barking loudly" "table_row"
+    And I should see "Too few to compare" in the "A dog barking loudly" "table_row"

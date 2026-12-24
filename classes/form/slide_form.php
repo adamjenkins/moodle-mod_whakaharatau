@@ -280,12 +280,7 @@ class slide_form extends \moodleform {
         if (count($files) > 1 || $files[0]->get_filepath() !== '/') {
             return get_string('invalidmediafile', 'mod_whakaharatau');
         }
-        $handle = $files[0]->get_content_file_handle();
-        $head = $handle ? (string) fread($handle, 16) : '';
-        if ($handle) {
-            fclose($handle);
-        }
-        if (!slides::type_allowed($filearea, slides::sniff_media_type($head))) {
+        if (!slides::type_allowed($filearea, slides::identify_file($files[0]))) {
             return get_string('invalidmediafile', 'mod_whakaharatau');
         }
         return null;

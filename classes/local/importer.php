@@ -302,7 +302,7 @@ final class importer {
         if (strcasecmp(basename($relpath), self::MANIFEST) === 0) {
             return self::KIND_MANIFEST;
         }
-        $ext = slides::sniff_media_type(self::read_head($file));
+        $ext = slides::identify_file($file);
         if (slides::type_allowed(slides::AREA_IMAGE, $ext)) {
             return self::KIND_IMAGE;
         }

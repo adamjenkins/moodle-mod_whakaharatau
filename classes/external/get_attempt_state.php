@@ -60,7 +60,7 @@ class get_attempt_state extends player_api {
         );
         $attempt = self::load_own_attempt($params['attemptid'], false);
         return [
-            'state' => $attempt->get_state(),
+            'state' => self::state_payload($attempt),
             'slides' => self::slides_payload($attempt, array_slice($params['slideids'], 0, 10)),
         ];
     }

@@ -1,0 +1,22 @@
+# camp listing manifest — descriptive content for your plugin's page.
+# Edit freely and commit; camp ingests this file at each tagged release.
+# Schema: https://camp-registry.org/schema/listing.schema.json
+name: mod_whakaharatau
+summary: 'Listening practice with pictures: learners play short audio clips and choose the one that matches the picture, as ungraded practice or as a graded test.'
+description: |
+  Whakaharatau is te reo Māori for "practise, rehearse". Each slide shows a
+  picture and two to six audio clips. The learner plays the clips and chooses
+  the one that matches; the server marks the answer, so the browser is never
+  told which clip is right beforehand. Teachers add slides one at a time or
+  import pictures and recordings in bulk from a ZIP file.
+
+  An activity runs as ungraded practice, with rounds that repeat all or only
+  the missed slides, or as a graded test with limited attempts. It can run on
+  the course page itself. Reports show results by learner, question and
+  question version, with anonymised and cross-activity reports and downloads.
+  It works in any language and needs no external services.
+labels:
+  # Required disclosure labels — pick all that apply (RFC §4.7):
+  #   fully-free | freemium | paid-service | external-account
+  #   donation-supported | commercial-support-available
+  - fully-free

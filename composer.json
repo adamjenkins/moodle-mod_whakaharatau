@@ -1,0 +1,20 @@
+{
+    "name": "adamjenkins/moodle-mod_whakaharatau",
+    "description": "Listening practice for Moodle: learners hear short audio clips and choose the one that matches the picture.",
+    "type": "moodle-mod",
+    "license": "GPL-3.0-or-later",
+    "authors": [
+        {
+            "name": "Adam Jenkins",
+            "email": "adam@wisecat.net"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/adamjenkins/moodle-mod_whakaharatau/issues",
+        "source": "https://github.com/adamjenkins/moodle-mod_whakaharatau"
+    },
+    "require": {
+        "moodle/moodle": ">=5.2 <5.4",
+        "moodle/composer-installer": "^1.0"
+    }
+}

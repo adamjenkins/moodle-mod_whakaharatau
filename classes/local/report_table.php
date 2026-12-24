@@ -231,6 +231,7 @@ class report_table {
                     'imageurl' => $cell['imageurl'] ?? '',
                     'hasbar' => isset($cell['percent']),
                     'percent' => $cell['percent'] ?? 0,
+                    'hasaudios' => !empty($cell['audios']),
                     'audios' => $cell['audios'] ?? [],
                     'head' => $key === $first,
                     'numeric' => $column['numeric'],

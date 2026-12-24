@@ -33,6 +33,7 @@ use moodle_exception;
  * read or changed by its owner. Nothing returned here says which option is correct before the slide is
  * finished: the payloads come from attempt::get_state(), get_slide_data(), submit_answer(),
  * get_summary() and get_review(), which enforce that.
+ * Option ids are replaced by attempt::get_clip() here: their order would tell the order the teacher entered the clips.
  *
  * @package    mod_whakaharatau
  * @copyright  2026 Adam Jenkins <adam@wisecat.net>
@@ -92,12 +93,74 @@ abstract class player_api extends external_api {
     }
 
     /**
+     * Replace the option ids in a list of options by the names the browser knows them by.
+     *
+     * @param attempt $attempt the attempt
+     * @param array $options list of arrays with optionid
+     * @return array the same list with clip in place of optionid
+     */
+    protected static function hide_option_ids(attempt $attempt, array $options): array {
+        return array_map(function (array $option) use ($attempt): array {
+            $clip = $attempt->get_clip((int) $option['optionid']);
+            unset($option['optionid']);
+            return ['clip' => $clip] + $option;
+        }, $options);
+    }
+
+    /**
+     * The state of the attempt for the browser.
+     *
+     * @param attempt $attempt the attempt
+     * @return array attempt::get_state() without option ids
+     */
+    protected static function state_payload(attempt $attempt): array {
+        $state = $attempt->get_state();
+        foreach ($state['slides'] as $i => $slide) {
+            $state['slides'][$i]['options'] = self::hide_option_ids($attempt, $slide['options']);
+        }
+        return $state;
+    }
+
+    /**
+     * The data of one slide for the browser.
+     *
+     * @param attempt $attempt the attempt
+     * @param int $slideid slide id
+     * @return array attempt::get_slide_data() without option ids
+     */
+    protected static function slide_payload(attempt $attempt, int $slideid): array {
+        $slide = $attempt->get_slide_data($slideid);
+        $slide['options'] = self::hide_option_ids($attempt, $slide['options']);
+        return $slide;
+    }
+
+    /**
+     * The review of a finished attempt for the browser.
+     *
+     * @param attempt $attempt the attempt
+     * @return array attempt::get_review() without option ids
+     */
+    protected static function review_payload(attempt $attempt): array {
+        $review = [];
+        foreach ($attempt->get_review() as $item) {
+            $correctid = $item['correctoptionid'];
+            unset($item['correctoptionid']);
+            $item['chosen'] = array_map(fn(int $optionid): string => $attempt->get_clip($optionid), $item['chosen']);
+            $item['correctclip'] = $correctid === null ? null : $attempt->get_clip($correctid);
+            $item['score'] = (float) $item['score'];
+            $item['slide']['options'] = self::hide_option_ids($attempt, $item['slide']['options']);
+            $review[] = $item;
+        }
+        return $review;
+    }
+
+    /**
      * Slide data for the player: the requested slides of the current round, or by default the slide at the
      * current position and the one after it (so the browser can preload the next slide's media).
      *
      * @param attempt $attempt the attempt
      * @param int[] $slideids requested slide ids; ids not in the current round are ignored
-     * @return array list of attempt::get_slide_data() arrays
+     * @return array list of slide_payload() arrays
      */
     protected static function slides_payload(attempt $attempt, array $slideids = []): array {
         $order = $attempt->get_slideorder();
@@ -109,7 +172,7 @@ abstract class player_api extends external_api {
         $result = [];
         foreach ($wanted as $slideid) {
             if (in_array($slideid, $order, true)) {
-                $result[] = $attempt->get_slide_data($slideid);
+                $result[] = self::slide_payload($attempt, $slideid);
             }
         }
         return $result;
@@ -137,7 +200,7 @@ abstract class player_api extends external_api {
     }
 
     /**
-     * Structure of attempt::get_state().
+     * Structure of state_payload().
      *
      * @return external_single_structure
      */
@@ -176,7 +239,7 @@ abstract class player_api extends external_api {
                     NULL_ALLOWED
                 ),
                 'options' => new external_multiple_structure(new external_single_structure([
-                    'optionid' => new external_value(PARAM_INT, 'Option id'),
+                    'clip' => new external_value(PARAM_ALPHANUM, 'Name of the option in this attempt'),
                     'number' => new external_value(PARAM_INT, 'Number on the slide, 1-based'),
                     'state' => new external_value(PARAM_ALPHA, 'none, chosen, wrong, correct or revealed'),
                 ])),
@@ -185,7 +248,7 @@ abstract class player_api extends external_api {
     }
 
     /**
-     * Structure of a list of attempt::get_slide_data().
+     * Structure of a list of slide_payload().
      *
      * @return external_multiple_structure
      */
@@ -194,7 +257,7 @@ abstract class player_api extends external_api {
     }
 
     /**
-     * Structure of attempt::get_slide_data().
+     * Structure of slide_payload().
      *
      * @return external_single_structure
      */
@@ -217,7 +280,7 @@ abstract class player_api extends external_api {
             ),
             'promptaudiourl' => new external_value(PARAM_URL, 'Prompt audio URL', VALUE_REQUIRED, null, NULL_ALLOWED),
             'options' => new external_multiple_structure(new external_single_structure([
-                'optionid' => new external_value(PARAM_INT, 'Option id'),
+                'clip' => new external_value(PARAM_ALPHANUM, 'Name of the option in this attempt'),
                 'number' => new external_value(PARAM_INT, 'Number on the slide, 1-based'),
                 'audiourl' => new external_value(PARAM_URL, 'Audio URL', VALUE_REQUIRED, null, NULL_ALLOWED),
                 'transcript' => new external_value(
@@ -287,7 +350,7 @@ abstract class player_api extends external_api {
     }
 
     /**
-     * Structure of attempt::get_review().
+     * Structure of review_payload().
      *
      * @return external_multiple_structure
      */
@@ -296,8 +359,17 @@ abstract class player_api extends external_api {
             'slideid' => new external_value(PARAM_INT, 'Slide id'),
             'number' => new external_value(PARAM_INT, 'Number in the review, 1-based'),
             'round' => new external_value(PARAM_INT, 'Round'),
-            'chosen' => new external_multiple_structure(new external_value(PARAM_INT, 'Option id'), 'Chosen, in try order'),
-            'correctoptionid' => new external_value(PARAM_INT, 'Correct option id', VALUE_REQUIRED, null, NULL_ALLOWED),
+            'chosen' => new external_multiple_structure(
+                new external_value(PARAM_ALPHANUM, 'Name of an option'),
+                'Chosen, in try order'
+            ),
+            'correctclip' => new external_value(
+                PARAM_ALPHANUM,
+                'Name of the correct option',
+                VALUE_REQUIRED,
+                null,
+                NULL_ALLOWED
+            ),
             'correct' => new external_value(PARAM_BOOL, 'Answered right'),
             'firsttry' => new external_value(PARAM_BOOL, 'Right on the first try'),
             'tries' => new external_value(PARAM_INT, 'Tries'),

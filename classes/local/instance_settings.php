@@ -103,6 +103,11 @@ final class instance_settings {
     /** @var int Largest number an administrator may choose. */
     const ANONYMOUS_HIGHEST = 50;
 
+    /** @var int Built-in smallest number of learners in each of two versions before the change is shown. */
+    const COMPARE_MIN = 5;
+    /** @var int Largest number an administrator may choose; the smallest is 1. */
+    const COMPARE_HIGHEST = 50;
+
     /** @var string[] Names of the settings that have a site default in settings.php and a mod_form element. */
     const DEFAULTABLE = [
         'mode', 'shuffle', 'repeatmode', 'optionorder', 'showprogress', 'displayinline', 'feedbackmode',
@@ -151,6 +156,16 @@ final class instance_settings {
     public static function get_anonymous_minimum(): int {
         $min = (int) get_config('whakaharatau', 'anonymousmin') ?: self::ANONYMOUS_MIN;
         return max(self::ANONYMOUS_LOWEST, min(self::ANONYMOUS_HIGHEST, $min));
+    }
+
+    /**
+     * Fewest learners each of two versions of a question needs before the report shows the change between them.
+     *
+     * @return int
+     */
+    public static function get_compare_minimum(): int {
+        $min = (int) get_config('whakaharatau', 'comparemin') ?: self::COMPARE_MIN;
+        return max(1, min(self::COMPARE_HIGHEST, $min));
     }
 
     /**

@@ -82,11 +82,7 @@ class finish_attempt extends player_api {
             'images' => self::images_payload($attempt, $summary),
         ];
         if ($params['includereview'] && $attempt->can_review()) {
-            $review = $attempt->get_review();
-            foreach ($review as $i => $item) {
-                $review[$i]['score'] = (float) $item['score'];
-            }
-            $result['review'] = $review;
+            $result['review'] = self::review_payload($attempt);
         }
         return $result;
     }

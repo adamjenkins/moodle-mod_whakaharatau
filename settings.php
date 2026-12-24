@@ -103,4 +103,12 @@ if ($ADMIN->fulltree) {
         instance_settings::ANONYMOUS_MIN,
         array_combine($minimums, $minimums)
     ));
+    $minimums = range(1, instance_settings::COMPARE_HIGHEST);
+    $settings->add(new admin_setting_configselect(
+        'whakaharatau/comparemin',
+        new lang_string('comparemin', 'mod_whakaharatau'),
+        new lang_string('comparemin_help', 'mod_whakaharatau'),
+        instance_settings::COMPARE_MIN,
+        array_combine($minimums, $minimums)
+    ));
 }
